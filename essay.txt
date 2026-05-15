@@ -1,0 +1,50 @@
+Отчёт о выполнении практического задания по подготовке к дифференцированному зачёту
+
+Тема: обработка событий пользовательского интерфейса в Android-приложении.
+
+Цель работы: исправить Android-проект в соответствии с заданием, чтобы XML-разметка, Java-код, строковые ресурсы и AndroidManifest.xml работали согласованно, приложение корректно обрабатывало нажатия кнопок, отправляло подтверждение на сервер преподавателя и обрабатывало ответ сервера.
+
+В ходе работы были проверены и исправлены файлы activity_main.xml, activity_second.xml, MainActivity.java, SecondActivity.java, strings.xml и AndroidManifest.xml. Также были просмотрены ресурсы colors.xml, потому что на втором экране есть смена светлого и тёмного оформления.
+
+Сначала была проверена связь XML-разметки с Java-кодом через id элементов. В activity_main.xml были сверены элементы editToken, btnCheck, btnSendConfirm, btnSecondScreen, textResult и textServerStatus. Они используются в MainActivity.java через findViewById, поэтому было важно, чтобы id в XML полностью совпадали с обращениями R.id.* в Java-коде.
+
+В MainActivity.java была найдена ошибка в обработчике кнопки перехода на второй экран. Кнопка btnSecondScreen раньше вызывала только метод checkInput(), то есть проверяла ввод token, но не открывала SecondActivity. Ошибка была исправлена: для btnSecondScreen был назначен обработчик openSecondScreen(). Теперь при нажатии сначала проверяется ввод, затем создаётся Intent, в него передаются EXTRA_TOKEN и EXTRA_QR_WEB_URL, после чего вызывается startActivity(intent).
+
+Также была проверена отправка подтверждения на сервер в методе sendConfirmation(). В strings.xml был исправлен строковый ресурс confirm_url. Приложение должно обращаться к адресу:
+https://caer-ivango.ru/moodle/notifyexam_build/confirm.php
+
+В MainActivity.java была исправлена ошибка отправки token на сервер. Вместо GET-запроса с записью данных в тело был установлен POST-запрос. Также имя параметра было исправлено на token, потому что сервер ожидает именно это поле. В тело запроса дополнительно отправляются данные устройства: model, brand, manufacturer, android и sdk. Для кодирования параметров используется метод encode().
+
+После получения ответа сервера метод sendConfirmation() читает ответ через readStream(). Затем метод extractLineValue() ищет в тексте ответа строку с ключом QR_WEB_URL. Раньше использовался другой ключ, из-за чего QR-ссылка могла не сохраняться. После исправления найденная ссылка сохраняется в переменную qrWebUrl, пользователю показывается Toast с сообщением об успешной отправке, а в textServerStatus выводится информация о получении QR-ссылки.
+
+В activity_second.xml была найдена критическая ошибка с id кнопки сканирования QR-кода. В XML у первой кнопки второго экрана был указан id btnOpenQrWeb, хотя в SecondActivity.java программа искала кнопку btnScanQr. Из-за этого Java-код не мог правильно связаться с XML-элементом, а проект мог не собираться или работать неправильно. Ошибка была исправлена: кнопке сканирования был присвоен id @+id/btnScanQr.
+
+На втором экране были сверены элементы secondRoot, textSecondTitle, textSecondToken, textCameraStatus, btnScanQr, btnActivateCamera, btnOpenQrWeb, btnToggleTheme и btnBack. В SecondActivity.java было проверено, что каждый из этих элементов существует в activity_second.xml и что для каждой кнопки назначено правильное действие.
+
+В SecondActivity.java была исправлена ошибка обработчика кнопки btnScanQr. Раньше эта кнопка открывала QR-страницу напрямую через openQrWebPage(), хотя по заданию она должна была запускать сканирование QR-кода. После исправления btnScanQr вызывает метод scanQrCode(). Метод scanQrCode() создаёт ScanOptions, задаёт подсказку из строки qr_scan_prompt, включает звуковой сигнал, разрешает поворот экрана и запускает QR-сканер через qrScannerLauncher.
+
+Также в SecondActivity.java был исправлен ожидаемый префикс QR-ссылки. Константа EXPECTED_QR_PREFIX теперь соответствует адресу notifyexam_build:
+https://caer-ivango.ru/moodle/notifyexam_build/qr_web.php?t=
+После сканирования программа проверяет, что полученная строка начинается с этого адреса. Если QR-код пустой, отменён или содержит неправильную ссылку, выводятся соответствующие Toast-сообщения и обновляется textCameraStatus. Если ссылка правильная, она открывается через Intent ACTION_VIEW в методе openUrl().
+
+В AndroidManifest.xml были проверены разрешения и список Activity. Для работы с сервером должно быть разрешение INTERNET:
+<uses-permission android:name="android.permission.INTERNET" />
+
+Для работы с камерой было добавлено разрешение CAMERA:
+<uses-permission android:name="android.permission.CAMERA" />
+
+Также в AndroidManifest.xml была добавлена SecondActivity:
+<activity android:name=".SecondActivity" android:exported="false" />
+Без этой записи переход с MainActivity на SecondActivity через Intent мог завершиться ошибкой, потому что второй экран не был зарегистрирован в приложении. MainActivity осталась стартовой Activity с intent-filter MAIN и LAUNCHER.
+
+В strings.xml были проверены строковые ресурсы, используемые в XML и Java-коде. В приложении используются строки app_name, app_title, main_hint, confirm_url, token_hint, btn_check, btn_send_confirm, btn_second_screen, result_waiting, result_empty, result_prefix, server_status_waiting, server_status_sending, second_title, second_token_waiting, second_token_prefix, second_no_token, camera_waiting, camera_started, camera_not_found, camera_permission_denied, btn_scan_qr, btn_activate_camera, btn_open_qr_web, btn_toggle_theme, btn_back, qr_scan_prompt, qr_scan_cancelled, qr_scan_empty, qr_scan_result, qr_scan_bad_url, qr_link_received, qr_link_missing, browser_not_found, theme_dark_enabled, theme_light_enabled, msg_token_empty, msg_check_done, msg_confirm_ok и msg_confirm_fail. Было проверено, что все ссылки R.string.* существуют, а кнопки в XML используют правильные подписи.
+
+В MainActivity.java за обработку нажатий отвечает метод onCreate(), где назначаются обработчики btnCheck, btnSendConfirm и btnSecondScreen. Метод checkInput() отвечает за проверку введённого token, обновление textResult и Toast-сообщения. Метод sendConfirmation() отвечает за отправку token на сервер, обработку HTTP-ответа и получение QR-ссылки. Метод openSecondScreen() отвечает за переход между экранами через Intent. Методы setServerStatus() и showToast() используются для безопасного обновления интерфейса и вывода Toast-сообщений из фонового потока.
+
+В SecondActivity.java метод onCreate() получает token и QR-ссылку из Intent, связывает элементы второго экрана с Java-кодом и назначает обработчики кнопок. Метод scanQrCode() запускает сканирование QR-кода. Метод openQrWebPage() открывает QR-ссылку, полученную от сервера. Метод openUrl() открывает ссылку в браузере. Метод activateCamera() проверяет разрешение камеры. Метод openCameraApp() запускает приложение камеры. Метод toggleSecondScreenTheme() меняет оформление второго экрана. Метод onRequestPermissionsResult() обрабатывает результат запроса разрешения CAMERA.
+
+После исправления работа приложения проверялась по шагам. Сначала выполнялась сборка проекта, чтобы убедиться, что нет ошибок ресурсов R.id и R.string. Затем приложение запускалось, в поле editToken вводился NR-token, нажималась кнопка «Проверить ввод», после чего проверялось обновление textResult и появление Toast-сообщения. Далее нажималась кнопка «Отправить подтверждение», проверялось изменение textServerStatus, отправка token на сервер и получение ответа. После получения QR-ссылки нажималась кнопка «Открыть второй экран», проверялось открытие SecondActivity и отображение переданного token. На втором экране проверялись кнопки сканирования QR-кода, открытия QR-проверки, активации камеры, смены оформления и возврата назад.
+
+Локальная нейросеть-помощник не использовалась. Для подготовки отчёта использовалось сравнение файлов проекта, проверка соответствия XML-разметки, Java-кода, строковых ресурсов и AndroidManifest.xml.
+
+Вывод: основные ошибки были связаны с неправильным id элемента в XML, неверным обработчиком кнопки, отсутствием SecondActivity в AndroidManifest.xml, отсутствием разрешения CAMERA, неправильной отправкой token на сервер и неверным ключом для получения QR-ссылки из ответа сервера. После исправления этих ошибок приложение стало корректно связывать XML и Java-код, обрабатывать действия пользователя, отправлять подтверждение на сервер и переходить на второй экран.
